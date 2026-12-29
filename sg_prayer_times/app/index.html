@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prayer Times</title>
+<style>
+:root{--bg:#f3f6f6;--card:#fff;--ink:#14272b;--soft:#566b70;--line:#dbe4e5;--accent:#0b6b63;--on:#fff;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1719;--card:#162225;--ink:#e6eff0;--soft:#9bb0b4;--line:#26363a;--accent:#5fc9bd;--on:#0b1a1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+.dates{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;color:var(--soft)}
+h1{font-size:clamp(28px,7vw,44px);line-height:1.15;margin:20px 0 4px;font-weight:650}
+#count{color:var(--soft);font-size:18px;margin:0 0 24px}
+.today{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.today li{display:flex;justify-content:space-between;padding:13px 18px;font-size:18px;border-top:1px solid var(--line)}
+.today li:first-child{border-top:0}
+.today .past{color:var(--soft)}
+.today .next{background:var(--accent);color:var(--on);font-weight:650}
+.bar{display:flex;align-items:center;justify-content:space-between;margin:36px 0 12px}
+h2{font-size:20px;margin:0}
+button{min-width:44px;height:44px;font-size:20px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--soft);font-weight:600}
+td{border-top:1px solid var(--line)}
+tr.now td{color:var(--accent);font-weight:700}
+#none{padding:18px;color:var(--soft);margin:0}
+@media(max-width:480px){table{font-size:12px}th{font-size:11px}th,td{padding:8px 3px}th:first-child,td:first-child{padding-left:8px}th:last-child,td:last-child{padding-right:8px}}
+</style>
+</head>
+<body>
+<main>
+<div class="dates"><span id="greg"></span><span id="hijri"></span></div>
+<h1 id="next">Loading</h1>
+<p id="count"></p>
+<ul class="today" id="today"></ul>
+<div class="bar"><button id="prev" aria-label="Previous month">&#8249;</button><h2 id="month"></h2><button id="fwd" aria-label="Next month">&#8250;</button></div>
+<div class="wrap"><table id="table"></table><p id="none" hidden>No timetable saved for this month.</p></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),SG={timeZone:'Asia/Singapore'};
+const S=['subuh','syuruk','zohor','asar','maghrib','isyak'],cap=s=>s[0].toUpperCase()+s.slice(1);
+let data=null,skew=0,month=null;
+const now=()=>new Date(Date.now()+skew);
+async function load(){
+  try{
+    const r=await fetch('api/now');if(!r.ok)throw 0;
+    const j=await r.json();skew=new Date(j.now)-Date.now();data=j.today;
+    if(!month){month=j.now.slice(0,7);loadMonth()}
+    draw();
+  }catch(e){if(!data){$('next').textContent='Cannot reach the app';$('count').textContent='Retrying every 30 seconds.'}}
+}
+function draw(){
+  $('greg').textContent=now().toLocaleDateString('en-SG',{...SG,weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  if(!data){$('next').textContent='No timetable for today';$('count').textContent='The app keeps trying to download it. Check its log.';$('today').innerHTML='';$('hijri').textContent='';return}
+  $('hijri').textContent=data.hijri||'';
+  $('today').innerHTML=S.map(s=>{const t=data.times[s],next=data.next_at===t.at;
+    return `<li class="${next?'next':new Date(t.at)<=now()?'past':''}"><span>${cap(s)}</span><span>${t.time_12h}</span></li>`}).join('');
+  tick();
+}
+function tick(){
+  if(!data)return;
+  if(!data.next_at){$('next').textContent='Isyak has passed';$('count').textContent='Tomorrow is not in the timetable yet.';return}
+  const m=Math.ceil((new Date(data.next_at)-now())/6e4);
+  if(m<=0){load();return}
+  const at=new Date(data.next_at).toLocaleTimeString('en-US',{...SG,hour:'numeric',minute:'2-digit'});
+  $('next').textContent=`${data.next} at ${at}`;
+  const h=Math.floor(m/60);$('count').textContent='in '+(h?h+' h ':'')+(m%60||!h?m%60+' min':'').trim();
+}
+async function loadMonth(){
+  const want=month;
+  $('month').textContent=new Date(want+'-01T00:00:00Z').toLocaleDateString('en-SG',{timeZone:'UTC',month:'long',year:'numeric'});
+  let rows=[];try{rows=await(await fetch('api/month?m='+want)).json()}catch(e){}
+  if(want!==month)return;
+  $('none').hidden=rows.length>0;
+  const today=now().toLocaleDateString('en-CA',SG);
+  $('table').innerHTML=rows.length?'<thead><tr><th>Date</th>'+S.map(s=>`<th>${cap(s)}</th>`).join('')+'</tr></thead><tbody>'+rows.map(r=>{
+    const d=new Date(r.date+'T00:00:00Z').toLocaleDateString('en-SG',{timeZone:'UTC',weekday:'short',day:'numeric'});
+    return `<tr class="${r.date===today?'now':''}"><td>${d}</td>`+S.map(s=>`<td>${r.times[s]}</td>`).join('')+'</tr>'}).join('')+'</tbody>':'';
+}
+function move(n){if(!month)return;const[y,m]=month.split('-').map(Number);month=new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7);loadMonth()}
+$('prev').onclick=()=>move(-1);$('fwd').onclick=()=>move(1);
+load();setInterval(load,30000);setInterval(tick,1000);
+</script>
+</body>
+</html>
