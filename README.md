@@ -99,3 +99,5 @@ Unofficial. Not affiliated with MUIS or prayertimes.sg.
 ## License
 
 [MIT](LICENSE). This covers the code, not the timetable data.
+
+Built with help from [Claude](https://claude.ai).
