@@ -36,9 +36,43 @@ There is nothing to configure.
 | `sensor.sg_prayer_hijri_date` | Hijri date |
 | `sensor.sg_prayer_data_until` | Last date in the saved timetable |
 
-## Example
+## Examples
 
-Turn on a light 20 minutes before Maghrib:
+### Play the azan at prayer times
+
+Upload `azan.mp3` and `azan_subuh.mp3` under **Media > My media**, and change
+`media_player.living_room` to your speaker in both places.
+
+```yaml
+alias: Play Azan
+triggers:
+  - trigger: time
+    at: sensor.sg_prayer_subuh
+    id: subuh
+  - trigger: time
+    at:
+      - sensor.sg_prayer_zohor
+      - sensor.sg_prayer_asar
+      - sensor.sg_prayer_maghrib
+      - sensor.sg_prayer_isyak
+    id: other
+actions:
+  - action: media_player.volume_set
+    target:
+      entity_id: media_player.living_room
+    data:
+      volume_level: 0.4
+  - action: media_player.play_media
+    target:
+      entity_id: media_player.living_room
+    data:
+      media_content_type: music
+      media_content_id: >-
+        media-source://media_source/local/{{ 'azan_subuh.mp3' if trigger.id == 'subuh' else 'azan.mp3' }}
+mode: single
+```
+
+### Turn on a light 20 minutes before Maghrib
 
 ```yaml
 triggers:
