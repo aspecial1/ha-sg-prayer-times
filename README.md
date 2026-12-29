@@ -14,7 +14,7 @@ sensors, plus a page with a next prayer countdown and a monthly timetable.
 2. Open the **⋮** menu, choose **Repositories** and add:
 
    ```
-   https://github.com/YOUR_USERNAME/ha-sg-prayer-times
+   https://github.com/aspecial1/ha-sg-prayer-times
    ```
 
 3. Open **Singapore Prayer Times**, install it and start it.
